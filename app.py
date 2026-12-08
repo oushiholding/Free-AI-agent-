@@ -14,7 +14,7 @@ TIMEOUT = 45
 
 
 def call_gemini(messages):
-    key = os.environ["GEMINI_API_KEY"]
+    key = os.environ["GEMINI_API_KEY"].strip()
     model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
     contents = [
         {"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
@@ -33,7 +33,7 @@ def call_gemini(messages):
 def _openai_style(url, key, model, messages):
     r = requests.post(
         url,
-        headers={"Authorization": f"Bearer {key}"},
+        headers={"Authorization": f"Bearer {key.strip()}"},
         json={"model": model, "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + messages},
         timeout=TIMEOUT,
     )
@@ -77,8 +77,11 @@ def ask(messages, only=None):
         try:
             return name, fn(messages)
         except Exception as e:
-            errors.append(f"{name}: {type(e).__name__}")
-    raise RuntimeError("No provider answered. " + "; ".join(errors) if errors else "No API keys set.")
+            detail = getattr(getattr(e, "response", None), "text", "") or str(e)
+            errors.append(f"{name}: {type(e).__name__} {detail[:300]}")
+    if errors:
+        raise RuntimeError("No provider answered. " + " | ".join(errors))
+    raise RuntimeError("No API keys set.")
 
 
 @app.get("/health")
